@@ -268,8 +268,21 @@
     var off = false;
     try { off = localStorage.getItem('notrack') === '1'; } catch (e) {}
     if (!STATS_URL || off) return;
+    // Id aleatorio de sesión (solo vive mientras la pestaña está abierta) y etiqueta de la publicación (?s=...)
+    var sid = '', camp = '';
+    try {
+      sid = sessionStorage.getItem('sid') || '';
+      if (!sid) {
+        var rnd = new Uint8Array(8); crypto.getRandomValues(rnd);
+        sid = Array.prototype.map.call(rnd, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        sessionStorage.setItem('sid', sid);
+      }
+      var m = /[?&]s=([a-z0-9_-]{1,40})/i.exec(location.search);
+      if (m) sessionStorage.setItem('camp', m[1].toLowerCase());
+      camp = sessionStorage.getItem('camp') || '';
+    } catch (e) {}
     function send(k, id, ref) {
-      var body = JSON.stringify({ k: k, id: id, ref: ref || '' });
+      var body = JSON.stringify({ k: k, id: id, ref: ref || '', sid: sid, camp: camp });
       try {
         if (navigator.sendBeacon) navigator.sendBeacon(STATS_URL + '/hit', body);
         else fetch(STATS_URL + '/hit', { method: 'POST', body: body, keepalive: true, mode: 'no-cors' });

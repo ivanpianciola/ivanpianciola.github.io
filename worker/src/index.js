@@ -67,10 +67,12 @@ async function recordHit(req, env) {
   const src = kind === 'view' ? classifySource(ua, String(body.ref || '').slice(0, 300)) : '-';
   const country = (req.cf && req.cf.country) || '??';
   const city = ((req.cf && req.cf.city) || '').slice(0, 60);
+  const camp = /^[a-z0-9_-]{1,40}$/.test(String(body.camp || '')) ? String(body.camp) : '';
+  const sid = /^[a-z0-9]{6,32}$/.test(String(body.sid || '')) ? String(body.sid) : '';
 
   await env.DB
-    .prepare('INSERT INTO hits (ts, day, kind, id, src, country, city) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(now, dayOf(now), kind, id, src, country, city)
+    .prepare('INSERT INTO hits (ts, day, kind, id, src, country, city, camp, sid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(now, dayOf(now), kind, id, src, country, city, camp, sid)
     .run();
 
   return new Response(null, { status: 204, headers: cors(req) });
@@ -87,7 +89,7 @@ async function readStats(req, env, url) {
   const from = dayOf(now - (days - 1) * 86400000);
   const prevFrom = dayOf(now - (2 * days - 1) * 86400000);
 
-  const [daily, links, sources, countries, cities, prev] = await env.DB.batch([
+  const [daily, links, sources, countries, cities, camps, sess, heat, prev] = await env.DB.batch([
     env.DB.prepare(
       `SELECT day, kind, (id = ?1) AS b, COUNT(*) AS n FROM hits WHERE day >= ?2 GROUP BY day, kind, b`
     ).bind(BOOKINGS_ID, from),
@@ -104,6 +106,24 @@ async function readStats(req, env, url) {
       `SELECT city, country, COUNT(*) AS n FROM hits WHERE day >= ?1 AND kind = 'view' AND city != '' GROUP BY city, country ORDER BY n DESC LIMIT 10`
     ).bind(from),
     env.DB.prepare(
+      `SELECT camp,
+              SUM(kind = 'view') AS views,
+              SUM(kind = 'click') AS clicks,
+              SUM(kind = 'click' AND id = ?1) AS bookings
+         FROM hits WHERE day >= ?2 AND camp != '' GROUP BY camp ORDER BY views DESC, clicks DESC LIMIT 15`
+    ).bind(BOOKINGS_ID, from),
+    env.DB.prepare(
+      `SELECT COUNT(DISTINCT sid) AS sessions,
+              COUNT(DISTINCT CASE WHEN kind = 'click' THEN sid END) AS clicked
+         FROM hits WHERE day >= ?1 AND sid != ''`
+    ).bind(from),
+    env.DB.prepare(
+      `SELECT CAST(strftime('%w', ts / 1000 - 10800, 'unixepoch') AS INTEGER) AS dow,
+              CAST(strftime('%H', ts / 1000 - 10800, 'unixepoch') AS INTEGER) AS h,
+              COUNT(*) AS n
+         FROM hits WHERE day >= ?1 AND kind = 'view' GROUP BY dow, h`
+    ).bind(from),
+    env.DB.prepare(
       `SELECT kind, (id = ?1) AS b, COUNT(*) AS n FROM hits WHERE day >= ?2 AND day < ?3 GROUP BY kind, b`
     ).bind(BOOKINGS_ID, prevFrom, from),
   ]);
@@ -117,6 +137,9 @@ async function readStats(req, env, url) {
     sources: sources.results,
     countries: countries.results,
     cities: cities.results,
+    camps: camps.results,
+    sessions: sess.results[0] || { sessions: 0, clicked: 0 },
+    heat: heat.results,
     prev: prev.results,
   });
 }

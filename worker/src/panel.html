@@ -54,9 +54,12 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--muted); font-weight: 500; }
 
+  .camp-table td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .heat-note { color: var(--muted); font-size: 13px; margin-top: 8px; }
   #tip { position: fixed; pointer-events: none; background: #f2eef1; color: #280b34; padding: 6px 10px; border-radius: 8px; font-size: 12px; line-height: 1.35; opacity: 0; transform: translate(-50%, -120%); z-index: 20; white-space: nowrap; }
   .hit { fill: transparent; }
   .hit:hover { fill: rgba(255,255,255,.07); }
+  rect.hit[style]:hover { stroke: #f2eef1; stroke-width: 1; }
 
   #login { max-width: 360px; margin: 14vh auto 0; text-align: center; }
   #login input { width: 100%; margin: 14px 0 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: #1a0524; color: var(--text); font: inherit; }
@@ -106,6 +109,19 @@
       <h2>Clics en Bookings por día</h2>
       <div class="legend"><span><span class="dot" style="background:var(--clicks)"></span>Clics en Bookings</span></div>
       <svg class="chart" id="chartBookings" role="img" aria-label="Clics en Bookings por día"></svg>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Publicaciones que traen gente</h2>
+      <p class="sub">Según la etiqueta del link que pusiste en cada publicación</p>
+      <div id="camps"></div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Cuándo te visitan</h2>
+      <p class="sub">Visitas por día de la semana y hora (hora de San Luis)</p>
+      <svg class="chart" id="heat" role="img" aria-label="Visitas por día de la semana y hora"></svg>
+      <p class="heat-note" id="heatNote"></p>
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -225,6 +241,7 @@
       tile('Visitas', fmt(tv), delta(tv, pv)) +
       tile('Clics totales', fmt(tc), delta(tc, pc)) +
       tile('Clics en Bookings', fmt(tb), delta(tb, pb)) +
+      tile('Visitas sin ningún clic', noClickNum(data.sessions), noClickSub(data.sessions)) +
       tile('Visitas que tocan Bookings', rate.toFixed(1).replace('.', ',') + '%', tv ? fmt(tb) + ' de ' + fmt(tv) + ' visitas' : 'Todavía sin visitas');
 
     barChart($('chartViews'), days, views, COLORS.views, 'visitas');
@@ -232,11 +249,50 @@
 
     rows($('links'), data.links.map(function (r) { return { name: LABELS[r.id] || r.id, n: r.n, color: r.id === BOOKINGS ? COLORS.clicks : COLORS.views }; }), 'Todavía no hay clics en este período.');
     rows($('sources'), data.sources.map(function (r) { return { name: SRC[r.src] || r.src, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
+    campTable($('camps'), data.camps || []);
+    heatmap($('heat'), $('heatNote'), data.heat || []);
     rows($('cities'), (data.cities || []).map(function (r) { return { name: r.city + ' (' + r.country + ')', n: r.n, color: COLORS.views }; }), 'Todavía no hay ciudades registradas. Aparecen con las visitas nuevas.');
     rows($('countries'), data.countries.map(function (r) { return { name: r.country === '??' ? 'Desconocido' : r.country, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
 
     $('table').innerHTML = '<thead><tr><th>Día</th><th>Visitas</th><th>Clics</th><th>Bookings</th></tr></thead><tbody>' +
       days.slice().reverse().map(function (d) { return '<tr><td>' + d + '</td><td>' + (views[d] || 0) + '</td><td>' + (clicks[d] || 0) + '</td><td>' + (bookings[d] || 0) + '</td></tr>'; }).join('') + '</tbody>';
+  }
+
+  function noClickNum(x) { return x && x.sessions ? Math.round((x.sessions - x.clicked) / x.sessions * 100) + '%' : '-'; }
+  function noClickSub(x) { return x && x.sessions ? (x.sessions - x.clicked) + ' de ' + x.sessions + ' sesiones no tocaron nada' : 'Aparece con las visitas nuevas'; }
+
+  function campTable(el, items) {
+    if (!items.length) {
+      el.innerHTML = '<p class="empty">Todavía no hay datos. Poné una etiqueta al final del link de cada publicación, por ejemplo <b>ivanpianciola.github.io/?s=reel-set-mayo</b>, y acá vas a ver cuánta gente trae cada una.</p>';
+      return;
+    }
+    el.innerHTML = '<table class="camp-table"><thead><tr><th>Etiqueta</th><th>Visitas</th><th>Clics</th><th>Bookings</th></tr></thead><tbody>' +
+      items.map(function (r) { return '<tr><td title="' + esc(r.camp) + '">' + esc(r.camp) + '</td><td>' + r.views + '</td><td>' + r.clicks + '</td><td>' + r.bookings + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
+
+  var DOW = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  function heatmap(svg, noteEl, rows) {
+    var grid = [], max = 0, total = 0, r, c, best = null;
+    for (r = 0; r < 7; r++) { grid.push(new Array(24).fill(0)); }
+    rows.forEach(function (x) {
+      var row = (x.dow + 6) % 7;            // semana empieza en lunes
+      grid[row][x.h] += x.n; total += x.n;
+      if (grid[row][x.h] > max) { max = grid[row][x.h]; best = [row, x.h]; }
+    });
+    var W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 720), L = 30, T = 4, B = 18;
+    var cw = (W - L) / 24, ch = Math.min(22, cw), H = T + 7 * ch + B, out = '';
+    for (r = 0; r < 7; r++) {
+      out += '<text x="' + (L - 6) + '" y="' + (T + r * ch + ch / 2 + 4) + '" text-anchor="end">' + DOW[r] + '</text>';
+      for (c = 0; c < 24; c++) {
+        var n = grid[r][c], a = n ? 0.2 + 0.8 * n / max : 0;
+        out += '<rect class="hit" x="' + (L + c * cw + 1) + '" y="' + (T + r * ch + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="3" ' +
+          'style="fill:' + (n ? 'rgba(154,134,238,' + a.toFixed(2) + ')' : 'rgba(255,255,255,.05)') + '" data-tip="' + DOW[r] + ' ' + c + ' h|' + n + '|visitas"/>';
+      }
+    }
+    for (c = 0; c < 24; c += 3) { out += '<text x="' + (L + c * cw + cw / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' + c + '</text>'; }
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = out;
+    noteEl.textContent = total ? 'Franja con más visitas: ' + DOW[best[0]] + ' de ' + best[1] + ' a ' + (best[1] + 1) + ' h (' + max + ').' : 'Todavía no hay visitas en este período.';
   }
 
   function tile(label, num, sub) {

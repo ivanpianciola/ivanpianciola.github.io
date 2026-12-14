@@ -66,10 +66,11 @@ async function recordHit(req, env) {
   const now = Date.now();
   const src = kind === 'view' ? classifySource(ua, String(body.ref || '').slice(0, 300)) : '-';
   const country = (req.cf && req.cf.country) || '??';
+  const city = ((req.cf && req.cf.city) || '').slice(0, 60);
 
   await env.DB
-    .prepare('INSERT INTO hits (ts, day, kind, id, src, country) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(now, dayOf(now), kind, id, src, country)
+    .prepare('INSERT INTO hits (ts, day, kind, id, src, country, city) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(now, dayOf(now), kind, id, src, country, city)
     .run();
 
   return new Response(null, { status: 204, headers: cors(req) });
@@ -86,7 +87,7 @@ async function readStats(req, env, url) {
   const from = dayOf(now - (days - 1) * 86400000);
   const prevFrom = dayOf(now - (2 * days - 1) * 86400000);
 
-  const [daily, links, sources, countries, prev] = await env.DB.batch([
+  const [daily, links, sources, countries, cities, prev] = await env.DB.batch([
     env.DB.prepare(
       `SELECT day, kind, (id = ?1) AS b, COUNT(*) AS n FROM hits WHERE day >= ?2 GROUP BY day, kind, b`
     ).bind(BOOKINGS_ID, from),
@@ -98,6 +99,9 @@ async function readStats(req, env, url) {
     ).bind(from),
     env.DB.prepare(
       `SELECT country, COUNT(*) AS n FROM hits WHERE day >= ?1 AND kind = 'view' GROUP BY country ORDER BY n DESC LIMIT 8`
+    ).bind(from),
+    env.DB.prepare(
+      `SELECT city, country, COUNT(*) AS n FROM hits WHERE day >= ?1 AND kind = 'view' AND city != '' GROUP BY city, country ORDER BY n DESC LIMIT 10`
     ).bind(from),
     env.DB.prepare(
       `SELECT kind, (id = ?1) AS b, COUNT(*) AS n FROM hits WHERE day >= ?2 AND day < ?3 GROUP BY kind, b`
@@ -112,6 +116,7 @@ async function readStats(req, env, url) {
     links: links.results,
     sources: sources.results,
     countries: countries.results,
+    cities: cities.results,
     prev: prev.results,
   });
 }

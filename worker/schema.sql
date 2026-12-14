@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS hits (
   kind    TEXT    NOT NULL,  -- 'view' o 'click'
   id      TEXT    NOT NULL,  -- 'home' o el id del link (data-track)
   src     TEXT    NOT NULL,  -- origen de la visita (instagram, directo...) o '-' en clics
-  country TEXT    NOT NULL   -- pais aproximado segun Cloudflare
+  country TEXT    NOT NULL,  -- pais aproximado segun Cloudflare
+  city    TEXT    NOT NULL DEFAULT ''  -- ciudad aproximada segun Cloudflare
 );
 CREATE INDEX IF NOT EXISTS idx_hits_day ON hits (day, kind);

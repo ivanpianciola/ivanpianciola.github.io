@@ -121,6 +121,11 @@
         <ul class="rows" id="sources"></ul>
       </div>
       <div class="card">
+        <h2>Ciudades</h2>
+        <p class="sub">Aproximado, según la conexión</p>
+        <ul class="rows" id="cities"></ul>
+      </div>
+      <div class="card">
         <h2>Países</h2>
         <p class="sub">Aproximado, según la conexión</p>
         <ul class="rows" id="countries"></ul>
@@ -227,6 +232,7 @@
 
     rows($('links'), data.links.map(function (r) { return { name: LABELS[r.id] || r.id, n: r.n, color: r.id === BOOKINGS ? COLORS.clicks : COLORS.views }; }), 'Todavía no hay clics en este período.');
     rows($('sources'), data.sources.map(function (r) { return { name: SRC[r.src] || r.src, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
+    rows($('cities'), (data.cities || []).map(function (r) { return { name: r.city + ' (' + r.country + ')', n: r.n, color: COLORS.views }; }), 'Todavía no hay ciudades registradas. Aparecen con las visitas nuevas.');
     rows($('countries'), data.countries.map(function (r) { return { name: r.country === '??' ? 'Desconocido' : r.country, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
 
     $('table').innerHTML = '<thead><tr><th>Día</th><th>Visitas</th><th>Clics</th><th>Bookings</th></tr></thead><tbody>' +

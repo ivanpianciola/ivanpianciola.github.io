@@ -14,15 +14,20 @@ echo "1/5 Sesión en Cloudflare (si hace falta, se abre el navegador)..."
 $W whoami >/dev/null 2>&1 || $W login
 
 echo "2/5 Base de datos..."
+UUID_RE='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 if grep -q PEGAR_ACA_EL_ID wrangler.toml; then
   OUT=$($W d1 create ivan-links-stats </dev/null 2>&1 || true)
-  ID=$(echo "$OUT" | grep -o '"database_id": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+  echo "$OUT"
+  ID=$(echo "$OUT" | grep -Eo "$UUID_RE" | head -1 || true)
   if [ -z "$ID" ]; then
-    ID=$($W d1 info ivan-links-stats --json 2>/dev/null | grep -o '"uuid": *"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)
+    echo "   La base quizás ya existe, la busco..."
+    INFO=$($W d1 info ivan-links-stats 2>&1 || true)
+    echo "$INFO"
+    ID=$(echo "$INFO" | grep -Eo "$UUID_RE" | head -1 || true)
   fi
-  if [ -z "$ID" ]; then echo "No pude obtener el id de la base. Salida de Cloudflare:"; echo "$OUT"; exit 1; fi
+  if [ -z "$ID" ]; then echo "No pude obtener el id de la base. Copiame lo que se ve arriba."; exit 1; fi
   sed -i.bak "s/PEGAR_ACA_EL_ID/$ID/" wrangler.toml && rm -f wrangler.toml.bak
-  echo "   Base creada: $ID"
+  echo "   Base lista: $ID"
 else
   echo "   wrangler.toml ya tiene el id de la base."
 fi

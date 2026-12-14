@@ -3,7 +3,17 @@
 Cuenta visitas y clics por link de ivanpianciola.github.io y los muestra en un panel privado.
 Corre en Cloudflare Workers con base D1, ambos en el plan gratuito. Sin cookies, sin IP, sin anuncios.
 
-## Instalación (una sola vez, unos 10 minutos)
+## Instalación rápida
+
+```
+git clone https://github.com/ivanpianciola/ivanpianciola.github.io
+cd ivanpianciola.github.io/worker
+bash deploy.sh
+```
+
+El script hace todos los pasos de abajo. Solo te pide iniciar sesión en Cloudflare y pegar la clave del panel.
+
+## Instalación manual (una sola vez, unos 10 minutos)
 
 Necesitás Node.js y una cuenta gratuita de Cloudflare.
 

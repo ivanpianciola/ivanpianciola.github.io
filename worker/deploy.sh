@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 command -v node >/dev/null || { echo "Falta Node.js. Instalalo desde https://nodejs.org y volvé a correr este script."; exit 1; }
+# Caché propia: evita errores de permisos en ~/.npm
+export npm_config_cache="${TMPDIR:-/tmp}/ivan-npm-cache"
 W="npx --yes wrangler@4"
 
 echo "1/5 Sesión en Cloudflare (si hace falta, se abre el navegador)..."

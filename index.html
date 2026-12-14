@@ -260,16 +260,30 @@
     navigator.share({ url: current }).catch(function () {});
   });
 
-  // Analítica con Cloudflare Web Analytics (opcional, gratis, sin cookies).
-  // Pegá acá el token que te da Cloudflare en Web Analytics, "Add a site".
-  var CLOUDFLARE_TOKEN = "";
-  if (CLOUDFLARE_TOKEN) {
-    var s = document.createElement('script');
-    s.defer = true;
-    s.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-    s.setAttribute('data-cf-beacon', JSON.stringify({ token: CLOUDFLARE_TOKEN }));
-    document.head.appendChild(s);
-  }
+  // Contador propio de visitas y clics (ver carpeta worker/).
+  // Pegá acá la URL de tu Worker cuando lo publiques, sin barra final.
+  var STATS_URL = "";
+  (function () {
+    try { if (location.search.indexOf('notrack=1') > -1) localStorage.setItem('notrack', '1'); } catch (e) {}
+    var off = false;
+    try { off = localStorage.getItem('notrack') === '1'; } catch (e) {}
+    if (!STATS_URL || off) return;
+    function send(k, id, ref) {
+      var body = JSON.stringify({ k: k, id: id, ref: ref || '' });
+      try {
+        if (navigator.sendBeacon) navigator.sendBeacon(STATS_URL + '/hit', body);
+        else fetch(STATS_URL + '/hit', { method: 'POST', body: body, keepalive: true, mode: 'no-cors' });
+      } catch (e) {}
+    }
+    var seen = false;
+    try { seen = sessionStorage.getItem('v') === '1'; sessionStorage.setItem('v', '1'); } catch (e) {}
+    if (!seen) send('view', 'home', document.referrer);
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-track]');
+      if (!a || e.target.closest('.share')) return;
+      send('click', a.dataset.track);
+    });
+  })();
 </script>
 </body>
 </html>

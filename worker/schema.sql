@@ -1,0 +1,10 @@
+-- Una fila por evento. No se guarda IP, ni cookies, ni identificadores de persona.
+CREATE TABLE IF NOT EXISTS hits (
+  ts      INTEGER NOT NULL,  -- milisegundos Unix
+  day     TEXT    NOT NULL,  -- AAAA-MM-DD en hora de San Luis (UTC-3)
+  kind    TEXT    NOT NULL,  -- 'view' o 'click'
+  id      TEXT    NOT NULL,  -- 'home' o el id del link (data-track)
+  src     TEXT    NOT NULL,  -- origen de la visita (instagram, directo...) o '-' en clics
+  country TEXT    NOT NULL   -- pais aproximado segun Cloudflare
+);
+CREATE INDEX IF NOT EXISTS idx_hits_day ON hits (day, kind);

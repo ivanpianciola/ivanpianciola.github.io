@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel de métricas · Ivan Pianciola</title>
+<style>
+  :root {
+    --bg-top: #503687; --bg-bottom: #450051; --card: #280b34;
+    --text: #f2eef1; --muted: #b9aebf; --grid: rgba(255,255,255,.09);
+    --views: #9a86ee;     /* visitas */
+    --clicks: #d6821a;    /* clics y bookings */
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg-bottom); }
+  body { min-height: 100vh; background: linear-gradient(0deg, var(--bg-bottom), var(--bg-top)) fixed; color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, .chip { font: inherit; color: var(--text); background: var(--card); border: 1px solid transparent; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  button:hover { border-color: rgba(255,255,255,.3); }
+  button[aria-pressed="true"] { background: #f2eef1; color: #280b34; font-weight: 600; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid #f2eef1; outline-offset: 2px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card { background: var(--card); border-radius: 20px; padding: 18px; }
+  .tile .label { color: var(--muted); font-size: 13px; }
+  .tile .num { font-size: 34px; font-weight: 700; line-height: 1.15; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .tile .delta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-top: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+
+  svg.chart { width: 100%; height: auto; display: block; margin-top: 10px; overflow: visible; }
+  svg.chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+  .rows { list-style: none; margin-top: 10px; }
+  .rows li { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) 44px; gap: 10px; align-items: center; padding: 6px 0; font-size: 14px; }
+  .rows .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows .bar { height: 10px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .rows .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); font-size: 14px; padding: 18px 0 6px; }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 500; }
+
+  #tip { position: fixed; pointer-events: none; background: #f2eef1; color: #280b34; padding: 6px 10px; border-radius: 8px; font-size: 12px; line-height: 1.35; opacity: 0; transform: translate(-50%, -120%); z-index: 20; white-space: nowrap; }
+  .hit { fill: transparent; }
+  .hit:hover { fill: rgba(255,255,255,.07); }
+
+  #login { max-width: 360px; margin: 14vh auto 0; text-align: center; }
+  #login input { width: 100%; margin: 14px 0 10px; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: #1a0524; color: var(--text); font: inherit; }
+  #login button { width: 100%; background: #f2eef1; color: #280b34; font-weight: 600; }
+  #err { color: #ffb4a8; font-size: 13px; min-height: 18px; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 22px; line-height: 1.5; }
+  @media (max-width: 520px) { .tile .num { font-size: 28px; } .card { padding: 14px; } .rows li { grid-template-columns: 1fr 40px; grid-template-areas: 'n v' 'b b'; row-gap: 2px; } .rows .name { grid-area: n; } .rows .val { grid-area: v; } .rows .b { grid-area: b; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="login" class="card" hidden>
+    <h1>Panel de métricas</h1>
+    <p class="sub" style="margin-top:6px">Ingresá tu clave de acceso</p>
+    <form id="loginForm">
+      <input type="password" id="token" autocomplete="current-password" placeholder="Clave" aria-label="Clave de acceso" required>
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="err" role="alert"></p>
+  </section>
+
+  <section id="app" hidden>
+    <header>
+      <div>
+        <h1>Panel de métricas</h1>
+        <div class="sub" id="range">ivanpianciola.github.io</div>
+      </div>
+      <div class="controls">
+        <button type="button" data-days="7" aria-pressed="false">7 días</button>
+        <button type="button" data-days="30" aria-pressed="true">30 días</button>
+        <button type="button" data-days="90" aria-pressed="false">90 días</button>
+        <button type="button" id="refresh">Actualizar</button>
+        <button type="button" id="logout">Salir</button>
+      </div>
+    </header>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="card">
+      <h2>Visitas por día</h2>
+      <div class="legend"><span><span class="dot" style="background:var(--views)"></span>Visitas</span></div>
+      <svg class="chart" id="chartViews" role="img" aria-label="Visitas por día"></svg>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Clics en Bookings por día</h2>
+      <div class="legend"><span><span class="dot" style="background:var(--clicks)"></span>Clics en Bookings</span></div>
+      <svg class="chart" id="chartBookings" role="img" aria-label="Clics en Bookings por día"></svg>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <h2>Clics por link</h2>
+      <p class="sub">Qué se toca más en la página</p>
+      <ul class="rows" id="links"></ul>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>De dónde llegan</h2>
+        <p class="sub">Origen de las visitas</p>
+        <ul class="rows" id="sources"></ul>
+      </div>
+      <div class="card">
+        <h2>Países</h2>
+        <p class="sub">Aproximado, según la conexión</p>
+        <ul class="rows" id="countries"></ul>
+      </div>
+    </div>
+
+    <details class="card" style="margin-top:12px">
+      <summary>Ver datos diarios como tabla</summary>
+      <table id="table"></table>
+    </details>
+
+    <p class="note">
+      Una visita es una sesión de navegador (una por pestaña abierta), no una persona única: sin cookies no se puede contar personas.
+      Para no contar tus propias visitas, abrí el sitio una vez en cada dispositivo con <b>?notrack=1</b> al final del link.
+      No se guarda IP ni datos personales. Se descartan bots conocidos, pero un tráfico falso dirigido puede colarse.
+    </p>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script>
+(function () {
+  var LABELS = {
+    'set-living-analogica-0066': 'Living Analógica 0066',
+    'set-vinyl-tech-house': 'Vinyl Set Tech House',
+    'set-house-minimal-deep': 'House Minimal & Deep',
+    'set-nu-disco-house': 'Nu Disco House',
+    'set-deep-tech-youtube': 'Deep & Tech House 2026 (YouTube)',
+    'set-deep-tech-soundcloud': 'Deep & Tech House 2026 (SoundCloud)',
+    'bookings-whatsapp': 'Bookings (WhatsApp)',
+    'social-soundcloud': 'Ícono SoundCloud',
+    'social-whatsapp': 'Ícono WhatsApp',
+    'social-youtube': 'Ícono YouTube',
+    'social-instagram': 'Ícono Instagram'
+  };
+  var SRC = { instagram: 'Instagram', directo: 'Directo', whatsapp: 'WhatsApp', youtube: 'YouTube', facebook: 'Facebook', x: 'X', google: 'Google', otro: 'Otros' };
+  var COLORS = { views: '#9a86ee', clicks: '#d6821a' };
+  var BOOKINGS = 'bookings-whatsapp';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { days: 30, token: localStorage.getItem('panelToken') || '' };
+  var tip = $('tip');
+  var last = null, rz;
+  window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (last && !$('app').hidden) render(last); }, 150); });
+
+  function fmt(n) { return Number(n).toLocaleString('es-AR'); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function show(logged) { $('login').hidden = logged; $('app').hidden = !logged; }
+
+  async function load() {
+    if (!state.token) { show(false); return; }
+    var res = await fetch('/api/stats?days=' + state.days, { headers: { authorization: 'Bearer ' + state.token }, cache: 'no-store' });
+    if (res.status === 401) { localStorage.removeItem('panelToken'); state.token = ''; $('err').textContent = 'Clave incorrecta'; show(false); return; }
+    if (!res.ok) { $('err').textContent = 'No se pudo cargar (' + res.status + ')'; show(false); return; }
+    localStorage.setItem('panelToken', state.token);
+    show(true);
+    render(await res.json());
+  }
+
+  function allDays(from, today) {
+    var out = [], d = new Date(from + 'T00:00:00Z'), end = new Date(today + 'T00:00:00Z');
+    while (d <= end) { out.push(d.toISOString().slice(0, 10)); d = new Date(d.getTime() + 86400000); }
+    return out;
+  }
+
+  function render(data) {
+    last = data;
+    var days = allDays(data.from, data.today);
+    var views = {}, clicks = {}, bookings = {};
+    data.daily.forEach(function (r) {
+      if (r.kind === 'view') views[r.day] = (views[r.day] || 0) + r.n;
+      else {
+        clicks[r.day] = (clicks[r.day] || 0) + r.n;
+        if (r.b) bookings[r.day] = (bookings[r.day] || 0) + r.n;
+      }
+    });
+    var sum = function (o) { return days.reduce(function (a, d) { return a + (o[d] || 0); }, 0); };
+    var tv = sum(views), tc = sum(clicks), tb = sum(bookings);
+    var pv = 0, pc = 0, pb = 0;
+    data.prev.forEach(function (r) {
+      if (r.kind === 'view') pv += r.n; else { pc += r.n; if (r.b) pb += r.n; }
+    });
+
+    $('range').textContent = 'Últimos ' + data.days + ' días · ' + data.from + ' a ' + data.today;
+    document.querySelectorAll('[data-days]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.days === data.days)); });
+
+    function delta(cur, prev) {
+      var diff = cur - prev;
+      if (!prev && !cur) return 'Sin datos en el período anterior';
+      if (!prev) return 'Nuevo: antes no había datos';
+      var pct = Math.round(diff / prev * 100);
+      return (diff >= 0 ? '+' : '') + diff + ' (' + (diff >= 0 ? '+' : '') + pct + '%) vs. período anterior';
+    }
+    var rate = tv ? (tb / tv * 100) : 0;
+    $('tiles').innerHTML =
+      tile('Visitas', fmt(tv), delta(tv, pv)) +
+      tile('Clics totales', fmt(tc), delta(tc, pc)) +
+      tile('Clics en Bookings', fmt(tb), delta(tb, pb)) +
+      tile('Visitas que tocan Bookings', rate.toFixed(1).replace('.', ',') + '%', tv ? fmt(tb) + ' de ' + fmt(tv) + ' visitas' : 'Todavía sin visitas');
+
+    barChart($('chartViews'), days, views, COLORS.views, 'visitas');
+    barChart($('chartBookings'), days, bookings, COLORS.clicks, 'clics en Bookings');
+
+    rows($('links'), data.links.map(function (r) { return { name: LABELS[r.id] || r.id, n: r.n, color: r.id === BOOKINGS ? COLORS.clicks : COLORS.views }; }), 'Todavía no hay clics en este período.');
+    rows($('sources'), data.sources.map(function (r) { return { name: SRC[r.src] || r.src, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
+    rows($('countries'), data.countries.map(function (r) { return { name: r.country === '??' ? 'Desconocido' : r.country, n: r.n, color: COLORS.views }; }), 'Todavía no hay visitas en este período.');
+
+    $('table').innerHTML = '<thead><tr><th>Día</th><th>Visitas</th><th>Clics</th><th>Bookings</th></tr></thead><tbody>' +
+      days.slice().reverse().map(function (d) { return '<tr><td>' + d + '</td><td>' + (views[d] || 0) + '</td><td>' + (clicks[d] || 0) + '</td><td>' + (bookings[d] || 0) + '</td></tr>'; }).join('') + '</tbody>';
+  }
+
+  function tile(label, num, sub) {
+    return '<div class="card tile"><div class="label">' + esc(label) + '</div><div class="num">' + esc(num) + '</div><div class="delta">' + esc(sub) + '</div></div>';
+  }
+
+  function rows(ul, items, emptyMsg) {
+    if (!items.length) { ul.innerHTML = '<li class="empty" style="display:block">' + emptyMsg + '</li>'; return; }
+    var max = Math.max.apply(null, items.map(function (i) { return i.n; }));
+    ul.innerHTML = items.map(function (i) {
+      return '<li><span class="name" title="' + esc(i.name) + '">' + esc(i.name) + '</span>' +
+        '<span class="b"><div class="bar" style="width:' + Math.max(2, i.n / max * 100) + '%;background:' + i.color + '"></div></span>' +
+        '<span class="val">' + fmt(i.n) + '</span></li>';
+    }).join('');
+  }
+
+  // Escala con pasos enteros: los conteos nunca muestran decimales en el eje.
+  function niceMax(v) {
+    var raw = Math.max(1, v / 4), p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    var picks = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10], pick = 10;
+    for (var i = 0; i < picks.length; i++) { if (picks[i] >= m) { pick = picks[i]; break; } }
+    return Math.ceil(pick * p) * 4;
+  }
+
+  function barChart(svg, days, map, color, noun) {
+    var W = Math.max(280, Math.round(svg.getBoundingClientRect().width) || 720), H = 200, L = 34, R = 6, T = 8, B = 24;
+    var vals = days.map(function (d) { return map[d] || 0; });
+    var max = niceMax(Math.max.apply(null, vals.concat([1])));
+    var iw = W - L - R, ih = H - T - B, step = iw / days.length, bw = Math.max(2, step - 2);
+    var y = function (v) { return T + ih - v / max * ih; };
+    var out = '';
+    for (var g = 0; g <= 4; g++) {
+      var gv = max / 4 * g, gy = y(gv);
+      out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="rgba(255,255,255,.09)"/>';
+      out += '<text x="' + (L - 6) + '" y="' + (gy + 4) + '" text-anchor="end">' + gv + '</text>';
+    }
+    days.forEach(function (d, i) {
+      var v = vals[i], x = L + i * step + (step - bw) / 2, h = v / max * ih;
+      if (v > 0) {
+        var r = Math.min(4, bw / 2, h);
+        out += '<path d="M' + x + ',' + (T + ih) + 'V' + (T + ih - h + r) + 'a' + r + ',' + r + ' 0 0 1 ' + r + ',-' + r + 'h' + (bw - 2 * r) + 'a' + r + ',' + r + ' 0 0 1 ' + r + ',' + r + 'V' + (T + ih) + 'Z" fill="' + color + '"/>';
+      }
+      out += '<rect class="hit" x="' + (L + i * step) + '" y="' + T + '" width="' + step + '" height="' + ih + '" data-tip="' + d + '|' + v + '|' + noun + '"/>';
+    });
+    var every = Math.ceil(days.length / 6);
+    days.forEach(function (d, i) {
+      if (i % every === 0 || i === days.length - 1) {
+        out += '<text x="' + (L + i * step + step / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + d.slice(8) + '/' + d.slice(5, 7) + '</text>';
+      }
+    });
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = out;
+  }
+
+  document.addEventListener('mousemove', function (e) {
+    var t = e.target && e.target.getAttribute && e.target.getAttribute('data-tip');
+    if (!t) { tip.style.opacity = 0; return; }
+    var p = t.split('|');
+    tip.innerHTML = '<b>' + p[0] + '</b><br>' + fmt(p[1]) + ' ' + p[2];
+    tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px'; tip.style.opacity = 1;
+  });
+
+  $('loginForm').addEventListener('submit', function (e) { e.preventDefault(); $('err').textContent = ''; state.token = $('token').value.trim(); load(); });
+  $('logout').addEventListener('click', function () { localStorage.removeItem('panelToken'); state.token = ''; $('token').value = ''; show(false); });
+  $('refresh').addEventListener('click', load);
+  document.querySelectorAll('[data-days]').forEach(function (b) { b.addEventListener('click', function () { state.days = +b.dataset.days; load(); }); });
+
+  load();
+})();
+</script>
+</body>
+</html>

@@ -11,7 +11,10 @@ export npm_config_cache="${TMPDIR:-/tmp}/ivan-npm-cache"
 W="npx --yes wrangler@4"
 
 echo "1/5 Sesión en Cloudflare (si hace falta, se abre el navegador)..."
-$W whoami >/dev/null 2>&1 || $W login
+if ! $W whoami 2>&1 | grep -qi "associated with the email"; then
+  echo "   No hay sesión iniciada. Se abre el navegador: tocá Allow y volvé acá."
+  $W login
+fi
 
 echo "2/5 Base de datos..."
 UUID_RE='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'

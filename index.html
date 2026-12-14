@@ -86,6 +86,27 @@
   .share:hover { background: rgba(255,255,255,.1); }
   .share svg { width: 16px; height: 16px; fill: currentColor; }
 
+
+  /* Panel "Share link" */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+  .sheet-bg.on { display: flex; }
+  .sheet { background: #fff; color: #111; width: 100%; max-width: 520px; border-radius: 28px 28px 0 0; padding: 20px 20px 28px; position: relative; }
+  @media (min-width: 600px) { .sheet-bg { align-items: center; } .sheet { border-radius: 28px; } }
+  .sheet h4 { text-align: center; font-size: 17px; font-weight: 600; }
+  .sheet .close { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; border: 0; background: transparent; cursor: pointer; border-radius: 50%; }
+  .sheet .close:hover { background: #eee; }
+  .sheet .close svg { width: 20px; height: 20px; stroke: #111; stroke-width: 2; fill: none; }
+  .preview { margin: 18px auto 20px; max-width: 320px; background: #2d2d2d; color: #fff; border-radius: 24px; padding: 22px 20px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .preview img { width: 120px; height: 120px; object-fit: cover; border-radius: 14px; display: block; margin: 0 auto 14px; background: #1a1a1a; }
+  .preview .pt { font-size: 18px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .preview .pu { margin-top: 10px; font-size: 13px; color: #ddd; }
+  .targets { display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; }
+  .targets::-webkit-scrollbar { display: none; }
+  .tg { flex: 0 0 auto; width: 72px; text-align: center; font-size: 12px; color: #111; text-decoration: none; background: none; border: 0; cursor: pointer; font-family: inherit; }
+  .tg i { display: flex; width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 6px; align-items: center; justify-content: center; }
+  .tg i svg { width: 26px; height: 26px; fill: #fff; }
+  .tg:hover i { filter: brightness(1.08); }
+
   footer { margin-top: 40px; font-size: 12px; color: rgba(242,238,241,.6); }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
   .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--card); color: var(--text); padding: 10px 16px; border-radius: 9999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; }
@@ -173,23 +194,67 @@
 
   <footer>© 2026 Ivan Pianciola</footer>
 </main>
+<div class="sheet-bg" id="sheetBg" aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h4 id="sheetTitle">Share link</h4>
+    <button class="close" type="button" id="sheetClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <div class="preview">
+      <img id="pvImg" alt="">
+      <div class="pt" id="pvTitle"></div>
+      <div class="pu" id="pvUrl"></div>
+    </div>
+    <div class="targets" id="targets">
+      <button class="tg" type="button" id="tgCopy"><i style="background:#dddcd5"><svg viewBox="0 0 24 24" style="fill:none;stroke:#333;stroke-width:2"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></svg></i><span id="tgCopyLbl">Copy link</span></button>
+      <a class="tg" id="tgX" target="_blank" rel="noopener"><i style="background:#000"><svg viewBox="0 0 24 24"><path d="M18.244 2.250h3.308l-7.227 8.260 8.502 11.240H16.170l-5.214-6.817L4.990 21.750H1.680l7.730-8.835L1.254 2.250H8.080l4.713 6.231zm-1.161 17.520h1.833L7.084 4.126H5.117z"/></svg></i>X</a>
+      <a class="tg" id="tgFb" target="_blank" rel="noopener"><i style="background:#3578e5"><svg viewBox="0 0 24 24"><path d="M13.500 21v-8h2.700l.4-3.200h-3.100V7.800c0-.9.300-1.500 1.600-1.500h1.700V3.400c-.3 0-1.300-.1-2.400-.1-2.400 0-4 1.400-4 4.100v2.400H7.700V13h2.700v8h3.100z"/></svg></i>Facebook</a>
+      <a class="tg" id="tgWa" target="_blank" rel="noopener"><i style="background:#25d366"><svg viewBox="0 0 24 24"><path d="M17.500 14.400c-.3-.1-1.800-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.8 1-.9 1.200-.2.200-.3.200-.6.100-.3-.1-1.200-.4-2.300-1.400-.9-.8-1.400-1.700-1.600-2-.2-.3 0-.4.1-.6l.4-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.600-.9-2.200-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.500s1.100 2.900 1.200 3.100c.1.200 2.100 3.200 5.100 4.500.7.3 1.300.5 1.700.6.7.2 1.400.2 1.900.1.600-.1 1.800-.7 2-1.400.3-.7.3-1.300.2-1.400-.1-.1-.3-.2-.6-.3z"/></svg></i>WhatsApp</a>
+      <a class="tg" id="tgIn" target="_blank" rel="noopener"><i style="background:#2867b2"><svg viewBox="0 0 24 24"><path d="M6.940 5a2 2 0 1 1-4-.002 2 2 0 0 1 4 .002zM7 8.480H3V21h4V8.480zm6.320 0H9.340V21h3.940v-6.570c0-3.660 4.770-4 4.770 0V21H22v-7.930c0-6.170-7.060-5.940-8.720-2.910l.04-1.680z"/></svg></i>LinkedIn</a>
+      <a class="tg" id="tgMs"><i style="background:#eee"><svg viewBox="0 0 24 24" style="fill:#0a7cff"><path d="M12 2C6.500 2 2 6.200 2 11.400c0 2.900 1.400 5.500 3.600 7.200V22l3.300-1.800c.9.250 1.800.4 2.800.4 5.500 0 10-4.200 10-9.400S17.500 2 12 2zm1 12.600l-2.500-2.700-4.900 2.700 5.400-5.700 2.600 2.700 4.800-2.700-5.400 5.700z"/></svg></i>Messenger</a>
+      <button class="tg" type="button" id="tgMore" hidden><i style="background:#555"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></i>Más</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status">Link copiado</div>
 
 <script>
-  // Compartir (botón ⋮): usa el menú nativo del celular o copia el link
+  // Compartir (botón ⋮): abre el panel "Share link"
+  var bg = document.getElementById('sheetBg');
+  var current = '';
+  function openSheet(card) {
+    var url = card.href;
+    var title = (card.querySelector('.cap span, .pill span') || {}).textContent || document.title;
+    var img = card.querySelector('img.thumb, img.t');
+    current = url;
+    document.getElementById('pvImg').src = img ? img.src : 'avatar.jpg';
+    document.getElementById('pvTitle').textContent = title.trim();
+    document.getElementById('pvUrl').textContent = url.replace(/^https?:\/\//, '').slice(0, 24) + '...';
+    var u = encodeURIComponent(url), t = encodeURIComponent(title.trim());
+    document.getElementById('tgX').href = 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t;
+    document.getElementById('tgFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + u;
+    document.getElementById('tgWa').href = 'https://wa.me/?text=' + t + '%20' + u;
+    document.getElementById('tgIn').href = 'https://www.linkedin.com/sharing/share-offsite/?url=' + u;
+    document.getElementById('tgMs').href = 'fb-messenger://share/?link=' + u;
+    document.getElementById('tgMore').hidden = !navigator.share;
+    document.getElementById('tgCopyLbl').textContent = 'Copy link';
+    bg.classList.add('on'); bg.setAttribute('aria-hidden', 'false');
+  }
+  function closeSheet() { bg.classList.remove('on'); bg.setAttribute('aria-hidden', 'true'); }
   document.querySelectorAll('.share').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
-      var card = btn.closest('a');
-      var url = card.href;
-      if (navigator.share) { navigator.share({ url: url }).catch(function () {}); return; }
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(url).then(function () {
-          var t = document.getElementById('toast'); t.classList.add('on');
-          setTimeout(function () { t.classList.remove('on'); }, 1600);
-        });
-      }
+      openSheet(btn.closest('a'));
     });
+  });
+  document.getElementById('sheetClose').addEventListener('click', closeSheet);
+  bg.addEventListener('click', function (e) { if (e.target === bg) closeSheet(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  document.getElementById('tgCopy').addEventListener('click', function () {
+    var done = function () { document.getElementById('tgCopyLbl').textContent = 'Copiado'; };
+    if (navigator.clipboard) { navigator.clipboard.writeText(current).then(done); }
+    else { var ta = document.createElement('textarea'); ta.value = current; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }
+  });
+  document.getElementById('tgMore').addEventListener('click', function () {
+    navigator.share({ url: current }).catch(function () {});
   });
 
   // Analítica con Cloudflare Web Analytics (opcional, gratis, sin cookies).
